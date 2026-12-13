@@ -86,5 +86,68 @@ class TestCategoryMaximum(unittest.TestCase):
         self.assertEqual(maxima, {"치킨": 450, "피자": 200})
 
 
+class TestMonthlyAnalysis(unittest.TestCase):
+    def setUp(self):
+        self.settings = config.설정()
+        self.rows = [
+            ("2026-04-01", "치킨", 400),
+            ("2026-03-02", "피자", 100),
+            ("2026-04-03", "한식", 600),
+            ("2026-03-05", "피자", 200),
+        ]
+
+    def analyze(self, rows):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            main.월별_분석하고_출력하기(rows, self.settings)
+
+        section = output.getvalue().split(
+            "[월별 주문 건수·지출 합계]", 1
+        )[1]
+        results = []
+        for line in section.splitlines():
+            parts = line.split()
+            if len(parts) == 5 and parts[2] == "건":
+                results.append((
+                    parts[0],
+                    int(parts[1].replace(",", "")),
+                    int(parts[3].replace(",", "")),
+                ))
+        return results, output.getvalue()
+
+    def test_order_counts_are_grouped_by_month(self):
+        results, _ = self.analyze(self.rows)
+
+        self.assertEqual(
+            {month: count for month, count, _ in results},
+            {"2026-03": 2, "2026-04": 2},
+        )
+
+    def test_spending_totals_are_grouped_by_month(self):
+        results, _ = self.analyze(self.rows)
+
+        self.assertEqual(
+            {month: total for month, _, total in results},
+            {"2026-03": 300, "2026-04": 1000},
+        )
+
+    def test_months_are_output_in_chronological_order(self):
+        results, _ = self.analyze(self.rows)
+
+        self.assertEqual(
+            [month for month, _, _ in results],
+            ["2026-03", "2026-04"],
+        )
+
+    def test_empty_data_outputs_header_without_month_rows(self):
+        results, output = self.analyze([])
+
+        self.assertEqual(results, [])
+        self.assertEqual(
+            output,
+            "\n[월별 주문 건수·지출 합계]\n",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
