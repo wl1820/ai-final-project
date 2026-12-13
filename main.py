@@ -20,8 +20,10 @@ def 읽기(경로):
         with open(경로, encoding="utf-8") as f:
             for 행 in csv.DictReader(f):
                 행들.append(행)
-    except:
-        return []
+    except (OSError, UnicodeError, csv.Error) as 오류:
+        raise RuntimeError(
+            "CSV 파일을 읽을 수 없습니다: %s (%s)" % (경로, 오류)
+        ) from 오류
     return 행들
 
 
