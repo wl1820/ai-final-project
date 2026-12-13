@@ -1,9 +1,43 @@
 import contextlib
 import io
+from pathlib import Path
+import tempfile
 import unittest
 
 import config
 import main
+
+
+class TestCsvReading(unittest.TestCase):
+    def test_normal_csv_is_read(self):
+        settings = config.설정()
+        rows = main.읽기(settings["파일"])
+
+        self.assertEqual(len(rows), 105)
+        self.assertEqual(rows[0][settings["날짜열"]], "2026-03-02")
+        self.assertEqual(rows[0][settings["분류열"]], "치킨")
+        self.assertEqual(rows[0][settings["수치열"]], "19861")
+
+    def test_empty_csv_is_read_as_empty_list(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.csv"
+            path.write_text("날짜,음식종류,금액\n", encoding="utf-8")
+
+            self.assertEqual(main.읽기(str(path)), [])
+
+    def test_missing_csv_raises_clear_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "missing.csv"
+
+            with self.assertRaises(RuntimeError) as error:
+                main.읽기(str(path))
+
+        self.assertIn(
+            "CSV 파일을 읽을 수 없습니다",
+            str(error.exception),
+        )
+        self.assertIn(str(path), str(error.exception))
+        self.assertIsInstance(error.exception.__cause__, FileNotFoundError)
 
 
 class TestDataCleaning(unittest.TestCase):
